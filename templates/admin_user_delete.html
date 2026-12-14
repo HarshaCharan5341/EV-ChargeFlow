@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Confirm user deletion · EV ChargeFlow{% endblock %}
+{% block heading %}Confirm user deletion{% endblock %}
+{% block content %}
+<section class="panel narrow">
+  <p class="eyebrow">PERMANENT ACTION</p>
+  <h2>Delete {{ user.username }}?</h2>
+  <p>This permanently deletes this account, its vehicles, saved trips, and station favorites. Shared station data and station reports are retained. Accounts with booking history cannot be deleted.</p>
+  <p><strong>Email:</strong> {{ user.email }}</p>
+  <form method="post" action="{{ url_for('main.delete_user',user_id=user.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="secondary user-action user-delete" type="submit">Confirm permanent deletion</button>
+    <a class="secondary user-action" href="{{ url_for('main.admin_users') }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

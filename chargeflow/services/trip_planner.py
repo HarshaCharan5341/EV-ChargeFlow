@@ -235,21 +235,6 @@ def build_google_maps_directions(direction_nodes):
     }
 
 
-def _directions_url(points):
-    nodes = []
-    for pt in points or ():
-        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
-            nodes.append(None)
-            continue
-        coords = _valid_coord(pt[1], pt[0])
-        if coords is None:
-            nodes.append(None)
-        else:
-            q = f"{coords[0]},{coords[1]}"
-            nodes.append({"query": q, "coord_query": q, "label": q})
-    return build_google_maps_directions(nodes)["directions_url"]
-
-
 def ensure_google_maps_directions(trip):
     """Ensure saved or legacy trip dicts have Google Maps Directions URLs and segments."""
     if not isinstance(trip, dict):

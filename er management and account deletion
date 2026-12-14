@@ -1,0 +1,11 @@
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'chargeflow/routes.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'chargeflow/services/trip_planner.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/schema.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/architecture.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'static/css/style.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/test_admin_users.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/test_database.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/test_e2e_browser.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/test_india_map.py', LF will be replaced by CRLF the next time Git touches it

@@ -34,6 +34,6 @@ Passwords use Werkzeug hashing. The application requires CSRF tokens on POST req
 
 Set a persistent, secret `FLASK_SECRET_KEY` when deploying. The development fallback generates a process-local key and invalidates sessions after restart. Set `CHARGEFLOW_COOKIE_SECURE=1` when serving over HTTPS. Admin accounts are created explicitly with `scripts/create_admin.py`; no default admin credentials exist.
 
-## Legacy candidates retained
+## Legacy compatibility
 
-No legacy code has been removed. `templates/booking.html`, `templates/bookings.html`, and `templates/stations.html` are not rendered by current routes; `services/charging.py` and `routing.driving_table` are currently used by tests rather than the main route flow. Booking tables and the private station detail route remain for compatibility. Confirm external callers and historical data requirements before any cleanup.
+Public booking endpoints return HTTP 410 because ChargeFlow does not integrate with charging operators. Booking tables and overlap triggers remain to preserve historical records and integrity. The private synthetic station detail route remains available for compatibility. User accounts with booking records cannot be permanently deleted; administrators can deactivate them instead.

@@ -118,3 +118,61 @@ def test_database_check_constraints_and_integrity_report(booking_db):
         )
     assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_existing_users_receive_active_status_without_losing_records(tmp_path):
+    database = tmp_path / "legacy-users.sqlite3"
+    password_hash = generate_password_hash("legacy-password")
+    legacy = sqlite3.connect(database)
+    legacy.execute(
+        "CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, "
+        "email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, "
+        "role TEXT NOT NULL CHECK(role IN ('driver','admin')), "
+        "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+    )
+    legacy.execute(
+        "INSERT INTO users(id,username,email,password_hash,role,created_at) "
+        "VALUES(7,'legacy-user','legacy@example.test',?,'driver','2020-01-02 03:04:05')",
+        (password_hash,),
+    )
+    legacy.commit()
+    legacy.close()
+
+    app = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "migration-test",
+            "DATABASE": str(database),
+        }
+    )
+    with app.app_context():
+        db = get_db()
+        account = db.execute(
+            "SELECT id,username,email,password_hash,role,created_at,is_active "
+            "FROM users WHERE id=7"
+        ).fetchone()
+        assert tuple(account) == (
+            7,
+            "legacy-user",
+            "legacy@example.test",
+            password_hash,
+            "driver",
+            "2020-01-02 03:04:05",
+            1,
+        )
+        db.execute("UPDATE users SET is_active=0 WHERE id=7")
+
+    restarted_app = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "migration-test",
+            "DATABASE": str(database),
+        }
+    )
+    with restarted_app.app_context():
+        account = (
+            get_db()
+            .execute("SELECT id,password_hash,is_active FROM users WHERE id=7")
+            .fetchone()
+        )
+        assert tuple(account) == (7, password_hash, 0)

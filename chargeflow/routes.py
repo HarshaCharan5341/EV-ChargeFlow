@@ -43,10 +43,13 @@ def login_required(role=None):
                 return redirect(url_for("main.login"))
             account = (
                 get_db()
-                .execute("SELECT role FROM users WHERE id=?", (session["user_id"],))
+                .execute(
+                    "SELECT role, is_active FROM users WHERE id=?",
+                    (session["user_id"],),
+                )
                 .fetchone()
             )
-            if not account:
+            if not account or not account["is_active"]:
                 session.clear()
                 return redirect(url_for("main.login"))
             # Do not rely on a possibly stale role value retained in the signed cookie.
@@ -121,8 +124,12 @@ def login():
             )
             .fetchone()
         )
-        if row and check_password_hash(
-            row["password_hash"], request.form.get("password", "")
+        if (
+            row
+            and row["is_active"]
+            and check_password_hash(
+                row["password_hash"], request.form.get("password", "")
+            )
         ):
             session.clear()
             session.update(
@@ -893,6 +900,7 @@ def admin_users():
 
     user_stats = db.execute(
         """SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN is_active=1 THEN 1 ELSE 0 END) AS active,
                   SUM(CASE WHEN created_at >= date('now')
                                 AND created_at < date('now', '+1 day')
                                 AND created_at <= datetime('now')
@@ -907,18 +915,25 @@ def admin_users():
     params = []
     if search:
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        where = " WHERE username LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'"
+        where = " WHERE u.username LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\'"
         params.extend((f"%{escaped}%", f"%{escaped}%"))
 
     matching = db.execute(
-        "SELECT COUNT(*) AS total FROM users" + where, params
+        "SELECT COUNT(*) AS total FROM users u" + where, params
     ).fetchone()["total"]
     pages = max(1, (matching + per_page - 1) // per_page)
     page = min(page, pages)
     users = db.execute(
-        "SELECT id, username, email, created_at FROM users"
+        """SELECT u.id, u.username, u.email, u.created_at, u.is_active,
+                  NOT EXISTS (
+                      SELECT 1
+                      FROM bookings b
+                      LEFT JOIN vehicles v ON v.id=b.vehicle_id
+                      WHERE b.user_id=u.id OR v.owner_id=u.id
+                  ) AS can_delete
+           FROM users u"""
         + where
-        + " ORDER BY id DESC LIMIT ? OFFSET ?",
+        + " ORDER BY u.id DESC LIMIT ? OFFSET ?",
         (*params, per_page, (page - 1) * per_page),
     ).fetchall()
     return render_template(
@@ -931,6 +946,137 @@ def admin_users():
         pages=pages,
         matching=matching,
     )
+
+
+def _user_has_booking_history(db, user_id):
+    return (
+        db.execute(
+            """SELECT 1
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id=b.vehicle_id
+           WHERE b.user_id=? OR v.owner_id=?
+           LIMIT 1""",
+            (user_id, user_id),
+        ).fetchone()
+        is not None
+    )
+
+
+def _change_user_active_status(user_id, is_active):
+    admin_id = session["user_id"]
+    if user_id == admin_id:
+        flash("You cannot change your own account status.", "error")
+        return redirect(url_for("main.admin_users"))
+
+    with transaction() as db:
+        account = db.execute(
+            "SELECT is_active FROM users WHERE id=?", (user_id,)
+        ).fetchone()
+        if not account:
+            abort(404)
+        changed = account["is_active"] != int(is_active)
+        if changed:
+            db.execute(
+                "UPDATE users SET is_active=? WHERE id=?",
+                (int(is_active), user_id),
+            )
+
+    if changed:
+        action = "activated" if is_active else "deactivated"
+        current_app.logger.info(
+            "Admin account status changed: action=%s admin_id=%s target_user_id=%s",
+            action,
+            admin_id,
+            user_id,
+        )
+        flash(f"Account {action}.", "success")
+    else:
+        state = "active" if is_active else "deactivated"
+        flash(f"Account is already {state}.", "success")
+    return redirect(url_for("main.admin_users"))
+
+
+@bp.post("/admin/users/<int:user_id>/activate")
+@login_required("admin")
+def activate_user(user_id):
+    return _change_user_active_status(user_id, True)
+
+
+@bp.post("/admin/users/<int:user_id>/deactivate")
+@login_required("admin")
+def deactivate_user(user_id):
+    return _change_user_active_status(user_id, False)
+
+
+@bp.get("/admin/users/<int:user_id>/delete")
+@login_required("admin")
+def confirm_delete_user(user_id):
+    if user_id == session["user_id"]:
+        flash("You cannot delete your own account.", "error")
+        return redirect(url_for("main.admin_users"))
+
+    account = (
+        get_db()
+        .execute("SELECT id, username, email FROM users WHERE id=?", (user_id,))
+        .fetchone()
+    )
+    if not account:
+        abort(404)
+    if _user_has_booking_history(get_db(), user_id):
+        flash(
+            "This account has booking history that must be retained. Deactivate it instead.",
+            "error",
+        )
+        return redirect(url_for("main.admin_users"))
+    return render_template("admin_user_delete.html", user=account)
+
+
+@bp.post("/admin/users/<int:user_id>/delete")
+@login_required("admin")
+def delete_user(user_id):
+    admin_id = session["user_id"]
+    if user_id == admin_id:
+        flash("You cannot delete your own account.", "error")
+        return redirect(url_for("main.admin_users"))
+
+    try:
+        with transaction() as db:
+            account = db.execute(
+                "SELECT id FROM users WHERE id=?", (user_id,)
+            ).fetchone()
+            if not account:
+                abort(404)
+            if _user_has_booking_history(db, user_id):
+                has_booking_history = True
+            else:
+                has_booking_history = False
+                db.execute("DELETE FROM users WHERE id=?", (user_id,))
+    except sqlite3.IntegrityError:
+        current_app.logger.warning(
+            "Admin account deletion blocked by related records: admin_id=%s target_user_id=%s",
+            admin_id,
+            user_id,
+        )
+        flash(
+            "The account could not be deleted because related historical records must be retained.",
+            "error",
+        )
+        return redirect(url_for("main.admin_users"))
+
+    if has_booking_history:
+        flash(
+            "This account has booking history that must be retained. Deactivate it instead.",
+            "error",
+        )
+        return redirect(url_for("main.admin_users"))
+
+    current_app.logger.info(
+        "Admin deleted user account: admin_id=%s target_user_id=%s",
+        admin_id,
+        user_id,
+    )
+    flash("User account and private data deleted.", "success")
+    return redirect(url_for("main.admin_users"))
 
 
 @bp.route("/admin/station-reports", methods=["GET", "POST"])

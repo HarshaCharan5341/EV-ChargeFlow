@@ -441,6 +441,49 @@ def test_e2e_auth_and_navigation(e2e_env):
     assert not page_errors and not server_errors and not local_404s
 
 
+def test_e2e_admin_user_deactivation_and_deletion(e2e_env):
+    _app, _db_path, live, _mock_geo = e2e_env
+    base = live.url
+    page_errors, server_errors, local_404s = [], [], []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", headless=True)
+        page = browser.new_page()
+        _attach_watchers(page, page_errors, server_errors, local_404s)
+
+        _login(page, base, "opsadmin", "AdminPass123!")
+        page.wait_for_url(f"{base}/admin")
+        page.click("aside nav a:has-text('User Management')")
+        page.wait_for_url(f"{base}/admin/users")
+        _assert_clean_page(page)
+
+        row = page.locator(".user-table tbody tr:has-text('otherdriver')")
+        assert "Active" in row.inner_text()
+        row.locator("button:has-text('Deactivate')").click()
+        assert "Account deactivated." in page.content()
+        assert "Deactivated" in row.inner_text()
+
+        login_page = browser.new_page()
+        _login(login_page, base, "otherdriver", "OtherPass123!")
+        assert "/login" in login_page.url
+        assert "Invalid username or password." in login_page.content()
+
+        row.locator("button:has-text('Activate')").click()
+        assert "Account activated." in page.content()
+        assert "Active" in row.inner_text()
+
+        row.locator("a:has-text('Delete')").click()
+        page.wait_for_url(f"{base}/admin/users/*/delete")
+        assert "Confirm user deletion" in page.content()
+        page.click("button:has-text('Confirm permanent deletion')")
+        assert "User account and private data deleted." in page.content()
+        assert page.locator(".user-table tbody tr:has-text('otherdriver')").count() == 0
+        assert "Current account protected" in page.content()
+        _assert_clean_page(page)
+
+        browser.close()
+    assert not page_errors and not server_errors and not local_404s
+
+
 def test_e2e_vehicle_management(e2e_env):
     _app, db_path, live, _mock_geo = e2e_env
     base = live.url

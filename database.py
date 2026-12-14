@@ -27,6 +27,11 @@ def init_db():
     schema = Path(__file__).parent / "database" / "schema.sql"
     db = get_db()
     db.executescript(schema.read_text(encoding="utf-8"))
+    user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+    if "is_active" not in user_columns:
+        db.execute(
+            "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1))"
+        )
     columns = {row["name"] for row in db.execute("PRAGMA table_info(vehicles)")}
     additions = {
         "real_world_wh_per_km": "REAL NOT NULL DEFAULT 180 CHECK(real_world_wh_per_km BETWEEN 50 AND 1000)",

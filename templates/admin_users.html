@@ -4,6 +4,7 @@
 {% block content %}
 <div class="stats user-stats">
   <article class="stat"><span>Total registered users</span><strong>{{ '{:,}'.format(stats.total) }}</strong></article>
+  <article class="stat"><span>Active users</span><strong>{{ '{:,}'.format(stats.active or 0) }}</strong></article>
   <article class="stat"><span>New registrations today</span><strong>{{ '{:,}'.format(stats.today or 0) }}</strong></article>
   <article class="stat"><span>New registrations in the last 7 days</span><strong>{{ '{:,}'.format(stats.last_7_days or 0) }}</strong></article>
 </div>
@@ -29,12 +30,42 @@
   </div>
   <div class="table-wrap">
     <table class="user-table">
-      <thead><tr><th>User ID</th><th>Username</th><th>Email address</th><th>Registration date (UTC)</th></tr></thead>
+      <thead><tr><th>User ID</th><th>Username</th><th>Email address</th><th>Registration date (UTC)</th><th>Account status</th><th>Actions</th></tr></thead>
       <tbody>
       {% for user in users %}
-        <tr><td>{{ user.id }}</td><td>{{ user.username }}</td><td>{{ user.email }}</td><td>{{ user.created_at }}</td></tr>
+        <tr>
+          <td>{{ user.id }}</td>
+          <td>{{ user.username }}</td>
+          <td>{{ user.email }}</td>
+          <td>{{ user.created_at }}</td>
+          <td><span class="tag {{ 'active' if user.is_active else '' }}">{{ 'Active' if user.is_active else 'Deactivated' }}</span></td>
+          <td>
+            {% if user.id == session.get('user_id') %}
+              <span class="muted">Current account protected</span>
+            {% else %}
+              <div class="user-actions">
+                {% if user.is_active %}
+                  <form method="post" action="{{ url_for('main.deactivate_user',user_id=user.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="secondary user-action" type="submit">Deactivate</button>
+                  </form>
+                {% else %}
+                  <form method="post" action="{{ url_for('main.activate_user',user_id=user.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="secondary user-action" type="submit">Activate</button>
+                  </form>
+                {% endif %}
+                {% if user.can_delete %}
+                  <a class="secondary user-action user-delete" href="{{ url_for('main.confirm_delete_user',user_id=user.id) }}">Delete</a>
+                {% else %}
+                  <span class="muted">Booking history retained</span>
+                {% endif %}
+              </div>
+            {% endif %}
+          </td>
+        </tr>
       {% else %}
-        <tr><td colspan="4" class="user-empty">{% if matching %}No users on this page.{% elif search %}No users match your search.{% else %}No registered users yet.{% endif %}</td></tr>
+        <tr><td colspan="6" class="user-empty">{% if matching %}No users on this page.{% elif search %}No users match your search.{% else %}No registered users yet.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

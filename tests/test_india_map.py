@@ -65,6 +65,60 @@ def test_imported_station_is_rendered_on_real_map(tmp_path):
     )
 
 
+def test_current_leaflet_map_loads_stations_through_viewport_api(tmp_path):
+    app = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "test",
+            "DATABASE": str(tmp_path / "leaflet-viewport.sqlite3"),
+        }
+    )
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "INSERT INTO users(username,email,password_hash,role) VALUES('leaflet-user','leaflet@example.test',?,'driver')",
+            (generate_password_hash("long-test-password"),),
+        )
+        db.execute(
+            "INSERT INTO map_stations(source_id,name,latitude,longitude,data_sources) "
+            "VALUES('leaflet:1','Viewport charger',17.4,78.4,'test')"
+        )
+
+    client = _logged_in(app, "leaflet-user")
+    page = client.get("/india-map")
+    assert page.status_code == 200
+    assert b'id="station-map-canvas"' in page.data
+    assert b"leaflet@1.9.4/dist/leaflet.js" in page.data
+    assert b"leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" in page.data
+    assert b"/india-map/stations" in page.data
+
+    script = client.get("/static/js/india_map.js")
+    assert script.status_code == 200
+    for interaction in (
+        b"fetch(`${apiUrl}?${query}`",
+        b"bounds.getWest()",
+        b"bounds.getSouth()",
+        b"bounds.getEast()",
+        b"bounds.getNorth()",
+        b'map.on("moveend", scheduleRefresh)',
+        b"markers.clearLayers()",
+    ):
+        assert interaction in script.data
+
+    result = client.get(
+        "/india-map/stations",
+        query_string={
+            "west": 68,
+            "south": 6,
+            "east": 98,
+            "north": 38,
+            "zoom": 5,
+        },
+    )
+    assert result.status_code == 200
+    assert result.get_json()["stations"][0]["name"] == "Viewport charger"
+
+
 def test_station_csv_export_neutralizes_spreadsheet_formulas(tmp_path):
     app = create_app(
         {
