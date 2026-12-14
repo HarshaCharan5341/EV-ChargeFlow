@@ -101,9 +101,11 @@ def test_current_leaflet_map_loads_stations_through_viewport_api(tmp_path):
         b"bounds.getEast()",
         b"bounds.getNorth()",
         b'map.on("moveend", scheduleRefresh)',
-        b"markers.clearLayers()",
+        b"renderedMarkers.get(key)",
+        b"markers.removeLayer(entry.marker)",
     ):
         assert interaction in script.data
+    assert b"markers.clearLayers()" not in script.data
 
     result = client.get(
         "/india-map/stations",

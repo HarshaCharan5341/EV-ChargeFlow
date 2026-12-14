@@ -19,6 +19,9 @@
     return;
   }
 
+  if (root.dataset.mapInitialized === "true") return;
+  root.dataset.mapInitialized = "true";
+
   const worldBounds = L.latLngBounds([-85.05112878, -180], [85.05112878, 180]);
   const map = L.map("station-map-canvas", {
     minZoom: 4,
@@ -51,6 +54,8 @@
     showCoverageOnHover: false,
     maxClusterRadius: 55,
   }).addTo(map);
+  const renderedMarkers = new Map();
+  let visibleMarkerKeys = new Set();
   let activeRequest;
   let refreshTimer;
   let requestVersion = 0;
@@ -113,34 +118,106 @@
     });
   }
 
+  function addStationMarker(key, station, location) {
+    const entry = { kind: "station", station, marker: null };
+    entry.marker = L.marker(location, {
+      icon: markerIcon(station),
+      title: station.name || "Charging station",
+      alt: station.name || "Charging station",
+    }).bindPopup(() => stationPopup(entry.station));
+    entry.marker.on("popupclose", () => {
+      if (!visibleMarkerKeys.has(key) && renderedMarkers.get(key) === entry) {
+        markers.removeLayer(entry.marker);
+        renderedMarkers.delete(key);
+      }
+    });
+    markers.addLayer(entry.marker);
+    renderedMarkers.set(key, entry);
+    return entry;
+  }
+
+  function addClusterMarker(key, location, count) {
+    const icon = L.divIcon({
+      className: "server-station-cluster",
+      html: `<span>${count}</span>`,
+      iconSize: [42, 42],
+      iconAnchor: [21, 21],
+    });
+    const marker = L.marker(location, { icon, keyboard: true }).on("click", () => {
+      map.setView(location, Math.min(map.getZoom() + 2, map.getMaxZoom()));
+    });
+    markers.addLayer(marker);
+    const entry = { kind: "cluster", marker };
+    renderedMarkers.set(key, entry);
+    return entry;
+  }
+
+  function updateStationMarker(entry, station, location) {
+    const marker = entry.marker;
+    const previous = entry.station;
+    const currentLocation = marker.getLatLng();
+    if (
+      currentLocation.lat !== location[0] ||
+      currentLocation.lng !== location[1]
+    ) {
+      marker.setLatLng(location);
+    }
+
+    const icon = markerIcon(station);
+    if (marker.options.icon.options.className !== icon.options.className) {
+      marker.setIcon(icon);
+    }
+    const title = station.name || "Charging station";
+    if (marker.options.title !== title) {
+      marker.options.title = title;
+      marker.options.alt = title;
+      if (marker._icon) {
+        marker._icon.title = title;
+        marker._icon.alt = title;
+      }
+    }
+
+    if (JSON.stringify(previous) !== JSON.stringify(station)) {
+      entry.station = station;
+      if (marker.isPopupOpen()) {
+        marker.getPopup().setContent(stationPopup(station));
+      }
+    }
+  }
+
   function renderMarkers(data) {
-    markers.clearLayers();
+    const nextVisibleMarkerKeys = new Set();
     for (const station of data.stations) {
       const location = [Number(station.latitude), Number(station.longitude)];
       if (!location.every(Number.isFinite)) continue;
+
       if (station.cluster_count) {
         const count = Number(station.cluster_count);
-        const icon = L.divIcon({
-          className: "server-station-cluster",
-          html: `<span>${count}</span>`,
-          iconSize: [42, 42],
-          iconAnchor: [21, 21],
-        });
-        L.marker(location, { icon, keyboard: true })
-          .on("click", () => {
-            map.setView(location, Math.min(map.getZoom() + 2, map.getMaxZoom()));
-          })
-          .addTo(markers);
+        const key = `cluster:${location[0]}:${location[1]}:${count}`;
+        nextVisibleMarkerKeys.add(key);
+        if (!renderedMarkers.has(key)) {
+          addClusterMarker(key, location, count);
+        }
         continue;
       }
 
-      L.marker(location, {
-        icon: markerIcon(station),
-        title: station.name || "Charging station",
-        alt: station.name || "Charging station",
-      })
-        .bindPopup(() => stationPopup(station))
-        .addTo(markers);
+      if (station.id == null) continue;
+      const key = `station:${station.id}`;
+      nextVisibleMarkerKeys.add(key);
+      const entry = renderedMarkers.get(key);
+      if (entry?.kind === "station") {
+        updateStationMarker(entry, station, location);
+      } else {
+        addStationMarker(key, station, location);
+      }
+    }
+
+    visibleMarkerKeys = nextVisibleMarkerKeys;
+    for (const [key, entry] of renderedMarkers) {
+      if (!nextVisibleMarkerKeys.has(key) && !entry.marker.isPopupOpen()) {
+        markers.removeLayer(entry.marker);
+        renderedMarkers.delete(key);
+      }
     }
 
     if (data.total === 0) {
@@ -153,8 +230,9 @@
   }
 
   async function loadStations() {
-    if (activeRequest) activeRequest.abort();
-    activeRequest = new AbortController();
+    activeRequest?.abort();
+    const controller = new AbortController();
+    activeRequest = controller;
     const requestVersionForFetch = ++requestVersion;
     const bounds = map.getBounds();
     const query = new URLSearchParams({
@@ -169,7 +247,7 @@
 
     try {
       const response = await fetch(`${apiUrl}?${query}`, {
-        signal: activeRequest.signal,
+        signal: controller.signal,
         headers: { Accept: "application/json" },
       });
       const data = await response.json();
@@ -179,9 +257,12 @@
       if (requestVersionForFetch !== requestVersion) return;
       renderMarkers(data);
     } catch (error) {
-      if (error.name === "AbortError") return;
+      if (error.name === "AbortError" || requestVersionForFetch !== requestVersion)
+        return;
       console.error("Could not load station markers.", error);
       status.textContent = "Could not load station markers. Try moving the map again.";
+    } finally {
+      if (activeRequest === controller) activeRequest = null;
     }
   }
 

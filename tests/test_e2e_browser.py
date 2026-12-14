@@ -976,6 +976,117 @@ def test_e2e_charging_stations_and_large_dataset(e2e_env):
     assert not page_errors and not server_errors and not local_404s
 
 
+def test_e2e_station_popups_survive_refreshes_and_switch_markers(e2e_env):
+    _app, db_path, live, _mock_geo = e2e_env
+    base = live.url
+    con = sqlite3.connect(db_path)
+    con.executemany(
+        "INSERT INTO map_stations(source_id,name,state,city,latitude,longitude,connectors_text,max_power_kw,data_sources) "
+        "VALUES(?,?,?,?,?,?,?,?,?)",
+        [
+            (
+                "popup:one",
+                "Popup Station One",
+                "Telangana",
+                "Test City",
+                22.9,
+                79.485,
+                "CCS2",
+                60,
+                "Browser test",
+            ),
+            (
+                "popup:two",
+                "Popup Station Two",
+                "Telangana",
+                "Test City",
+                22.9,
+                79.515,
+                "Type 2",
+                22,
+                "Browser test",
+            ),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    page_errors, server_errors, local_404s = [], [], []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", headless=True)
+        page = browser.new_page()
+        _attach_watchers(page, page_errors, server_errors, local_404s)
+        _login(page, base, "driver1", "DriverPass123!")
+        page.wait_for_url(f"{base}/dashboard")
+        page.goto(f"{base}/india-map?q=Popup")
+        page.wait_for_function(
+            "document.querySelector('#station-map-status').textContent.includes('2 of 2 stations')"
+        )
+
+        for _ in range(9):
+            with page.expect_response(
+                lambda response: "/india-map/stations?" in response.url
+            ):
+                page.locator(".leaflet-control-zoom-in").click()
+        page.wait_for_function(
+            "document.querySelectorAll('.station-marker').length === 2"
+        )
+
+        first = page.locator(".station-marker[title='Popup Station One']")
+        second = page.locator(".station-marker[title='Popup Station Two']")
+        first.click()
+        page.wait_for_function(
+            "document.querySelector('.station-popup h3')?.textContent === 'Popup Station One'"
+        )
+        page.locator(".station-popup h3").click()
+        assert page.locator(".leaflet-popup").count() == 1
+
+        second.click()
+        page.wait_for_function(
+            "document.querySelector('.station-popup h3')?.textContent === 'Popup Station Two'"
+        )
+        assert page.locator(".leaflet-popup").count() == 1
+
+        for _ in range(3):
+            expected_zoom = (
+                int(page.locator("#station-map").get_attribute("data-zoom")) + 1
+            )
+            page.locator("#station-map-status").evaluate(
+                "(element) => { element.textContent = 'Awaiting map refresh'; }"
+            )
+            with page.expect_response(
+                lambda response: (
+                    "/india-map/stations?" in response.url
+                    and f"zoom={expected_zoom}" in response.url
+                )
+            ) as station_response:
+                page.locator(".leaflet-control-zoom-in").click()
+            data = station_response.value.json()
+            page.wait_for_function(
+                "() => { const status = document.querySelector('#station-map-status').textContent; return status !== 'Awaiting map refresh' && !status.includes('Loading stations'); }",
+                timeout=5000,
+            )
+            actual_status = page.locator("#station-map-status").inner_text()
+            if data["total"] == 0:
+                assert actual_status.startswith("No stations match")
+            else:
+                status = f"Showing {len(data['stations'])} of {data['total']} stations"
+                assert status in actual_status, (actual_status, page_errors)
+            page.wait_for_function(
+                "document.querySelector('.station-popup h3')?.textContent === 'Popup Station Two'"
+            )
+            assert page.locator(".leaflet-popup").count() == 1
+            assert (
+                page.locator(".station-marker[title='Popup Station One']").count() <= 1
+            )
+            assert (
+                page.locator(".station-marker[title='Popup Station Two']").count() <= 1
+            )
+
+        browser.close()
+    assert not page_errors and not server_errors and not local_404s
+
+
 def test_e2e_admin_dashboard_and_tools(e2e_env):
     _app, db_path, live, _mock_geo = e2e_env
     base = live.url
