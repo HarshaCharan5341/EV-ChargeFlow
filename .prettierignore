@@ -1,0 +1,12 @@
+build/
+tmp/
+.pytest-tmp/
+.format-tools/
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+*.csv
+*.exe

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: ev-chargeflow
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /login
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: CHARGEFLOW_DATABASE
+        value: /app/database/chargeflow.sqlite3
+      - key: CHARGEFLOW_ENGINE
+        value: /usr/local/bin/chargeflow_engine
+      - key: CHARGEFLOW_COOKIE_SECURE
+        value: "1"
+      - key: CHARGEFLOW_ADMIN_USERNAME
+        sync: false
+      - key: CHARGEFLOW_ADMIN_EMAIL
+        sync: false
+      - key: CHARGEFLOW_ADMIN_PASSWORD
+        sync: false

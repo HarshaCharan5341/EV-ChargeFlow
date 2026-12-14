@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block heading %}Plan an EV road trip{% endblock %}
+{% block content %}
+<section class="panel">
+  <p class="eyebrow">INDIA ADDRESS-TO-ADDRESS TRIP PLANNER</p>
+  <p class="muted">Choose an objective, add optional waypoints, and plan one way or return. Range uses saved battery health and the selected city/highway consumption profile.</p>
+  {% if not vehicles %}<p class="notice error">Add your vehicle details, connector and real-world consumption in My vehicles before planning a trip.</p>{% else %}
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Starting address in India<input name="origin_address" placeholder="e.g. Hitech City, Hyderabad, Telangana" maxlength="180" required></label>
+    <label>Destination address in India<input name="destination_address" placeholder="e.g. Vijayawada Railway Station, Andhra Pradesh" maxlength="180" required></label>
+    <label>Optional waypoints (one India address per line, max 4)<textarea name="waypoints" rows="2" placeholder="Add planned stops"></textarea></label>
+      <details><summary>Station preferences</summary><p class="fine">Find station IDs on a station detail page, then enter comma-separated IDs.</p><label>Stations that must be used<input name="required_station_ids" inputmode="numeric" placeholder="e.g. 124, 680"></label><label>Stations to avoid<input name="avoided_station_ids" inputmode="numeric" placeholder="e.g. 42"></label></details>
+    <div class="form-grid">
+      <label>Car<select name="vehicle_id" required>{% for v in vehicles %}<option value="{{ v.id }}">{{ v.brand }} {{ v.model }} / {{ v.connector }} / {{ v.battery_kwh }} kWh</option>{% endfor %}</select></label>
+      <label>Current charge (%)<input type="number" name="start_percent" min="1" max="100" placeholder="Enter current charge" required></label>
+      <label>Keep this reserve (%)<input type="number" name="reserve_percent" value="15" min="0" max="50" required></label>
+      <label>Station corridor width (km)<input type="number" name="max_detour_km" value="20" min="1" max="80" required></label>
+      <label>Optimize for<select name="objective"><option value="fastest">Fastest estimated drive + charge</option><option value="fewest_stops">Fewest charging stops</option><option value="lowest_reported_cost">Lowest reported charging cost</option></select></label>
+      <label>Consumption profile<select name="consumption_mode"><option value="mixed">Mixed / real-world average</option><option value="city">City</option><option value="highway">Highway</option></select></label>
+      <label>Extra energy for load, AC or hills (%)<input type="number" name="extra_consumption_pct" value="0" min="0" max="50"></label>
+      <label>Departure time (optional, India time)<input type="datetime-local" name="departure_local"></label>
+      <label class="check-label"><input type="checkbox" name="round_trip" value="1"> Plan return trip too</label>
+      <label>Destination charge before return (%)<input type="number" name="return_start_percent" value="90" min="1" max="100"><small>For a return trip, estimates a destination recharge to this level if needed; keep it above your reserve.</small></label>
+      <label class="check-label"><input type="checkbox" name="avoid_tolls" value="1"> Avoid toll roads where supported</label>
+    </div>
+    <button class="primary">Compare routes and plan stops</button>
+  </form>{% endif %}
+  <p class="fine">Photon and OSRM public demos are best-effort. Departure estimates use static route times, not live traffic. Toll avoidance depends on router support. Charging tariff choices use reported values only.</p>
+</section>
+{% if trip %}{% include '_trip_result.html' %}{% endif %}
+{% endblock %}

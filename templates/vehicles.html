@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block heading %}My vehicles{% endblock %}
+{% block content %}
+<div class="grid-two">
+  <section class="panel">
+    <h2>Add a vehicle</h2>
+    <p class="muted">Choose the brand, then model and battery-pack reference. Confirm the usable capacity and real-world consumption from your car's information or measured driving.</p>
+    <p class="fine">The catalog covers India-market EV listings, with manual entry for anything missing. Pack-size references are approximate and may be gross capacity. <a href="https://www.autocarindia.com/cars/electric-cars-in-india/" target="_blank" rel="noopener">Autocar India EV list</a> / <a href="https://www.cardekho.com/electric-cars" target="_blank" rel="noopener">CarDekho EV list</a>.</p>
+    <form method="post" action="{{ url_for('main.vehicles') }}" class="vehicle-profile">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>EV brand<select name="brand" class="vehicle-brand" required><option value="">Choose brand</option>{% for brand in vehicle_catalog %}<option value="{{ brand }}">{{ brand }}</option>{% endfor %}</select></label>
+      <label class="brand-custom-wrap" hidden>Brand name<input name="brand_custom" class="brand-custom" maxlength="60" disabled></label>
+      <label class="model-select-wrap" hidden>EV model<select name="model" class="vehicle-model" disabled><option value="">Choose model</option></select></label>
+      <label class="model-custom-wrap" hidden>Model name<input name="model_custom" class="model-custom" maxlength="80" disabled></label>
+      <label class="capacity-hint-wrap" hidden>Battery pack reference for this model<select class="capacity-hint"><option value="">Choose pack-size reference</option></select><small>Reference only. Verify usable battery capacity for your exact trim.</small></label>
+      <div class="form-grid">
+        <label>Usable battery capacity (kWh)<input type="number" name="battery_kwh" class="battery-capacity" min="1" max="250" step="any" placeholder="Select a reference or enter manually" required></label>
+        <label>Real-world consumption (Wh/km)<input type="number" name="real_world_wh_per_km" min="50" max="1000" step="any" value="180" required></label>
+        <label>City consumption (optional Wh/km)<input type="number" name="city_wh_per_km" min="50" max="1000" step="any"></label>
+        <label>Highway consumption (optional Wh/km)<input type="number" name="highway_wh_per_km" min="50" max="1000" step="any"></label>
+        <label>Battery health (%)<input type="number" name="battery_health_pct" min="50" max="100" step="any" value="100" required></label>
+        <label>Maximum DC charging power (kW)<input type="number" name="max_power_kw" min="1" max="500" step="any" required></label>
+        <label>Current battery (%)<input type="number" name="battery_percent" min="0" max="100" step="any" value="80" required></label>
+        <label>Target battery (%)<input type="number" name="target_percent" min="0" max="100" step="any" value="80" required></label>
+      </div>
+      <label>Vehicle connector<select name="connector"><option>CCS</option><option>Type 2</option><option>CHAdeMO</option></select></label>
+      <button class="primary">Save vehicle</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Your garage</h2>
+    {% for v in vehicles %}
+    <div class="row"><div><b>{{ v.brand }} {{ v.model }}</b><small>{{ v.battery_kwh }} kWh usable / {{ v.real_world_wh_per_km }} Wh/km / {{ v.connector }} / max {{ v.max_power_kw }} kW / {{ v.battery_health_pct|round|int }}% health</small><small>Estimated range at current charge to 15% reserve: {{ (((v.battery_percent-15)*v.battery_kwh*(v.battery_health_pct/100)*10/v.real_world_wh_per_km)|round|int) if v.battery_percent>15 else 0 }} km</small></div><span class="tag">{{ v.battery_percent|round|int }}% charge</span></div>
+    <details><summary>Edit {{ v.brand }} {{ v.model }}</summary>
+      <form method="post" action="{{ url_for('main.update_vehicle',vehicle_id=v.id) }}" class="vehicle-profile" data-current-brand="{{ v.brand }}" data-current-model="{{ v.model }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>EV brand<select name="brand" class="vehicle-brand" required><option value="">Choose brand</option>{% for brand in vehicle_catalog %}<option value="{{ brand }}">{{ brand }}</option>{% endfor %}</select></label>
+        <label class="brand-custom-wrap" hidden>Brand name<input name="brand_custom" class="brand-custom" maxlength="60" disabled></label>
+        <label class="model-select-wrap" hidden>EV model<select name="model" class="vehicle-model" disabled><option value="">Choose model</option></select></label>
+        <label class="model-custom-wrap" hidden>Model name<input name="model_custom" class="model-custom" maxlength="80" disabled></label>
+        <label class="capacity-hint-wrap" hidden>Battery pack reference for this model<select class="capacity-hint"><option value="">Choose pack-size reference</option></select><small>Reference only. Verify usable battery capacity for your exact trim.</small></label>
+        <div class="form-grid">
+          <label>Usable battery capacity (kWh)<input type="number" name="battery_kwh" class="battery-capacity" value="{{ v.battery_kwh }}" min="1" max="250" step="any" required></label>
+          <label>Real-world consumption (Wh/km)<input type="number" name="real_world_wh_per_km" value="{{ v.real_world_wh_per_km }}" min="50" max="1000" step="any" required></label>
+          <label>City consumption (optional Wh/km)<input type="number" name="city_wh_per_km" value="{{ v.city_wh_per_km or '' }}" min="50" max="1000" step="any"></label>
+          <label>Highway consumption (optional Wh/km)<input type="number" name="highway_wh_per_km" value="{{ v.highway_wh_per_km or '' }}" min="50" max="1000" step="any"></label>
+          <label>Battery health (%)<input type="number" name="battery_health_pct" value="{{ v.battery_health_pct }}" min="50" max="100" step="any" required></label>
+          <label>Maximum DC charging power (kW)<input type="number" name="max_power_kw" value="{{ v.max_power_kw }}" min="1" max="500" step="any" required></label>
+          <label>Current battery (%)<input type="number" name="battery_percent" value="{{ v.battery_percent }}" min="0" max="100" step="any" required></label>
+          <label>Target battery (%)<input type="number" name="target_percent" value="{{ v.target_percent }}" min="0" max="100" step="any" required></label>
+        </div>
+        <label>Vehicle connector<select name="connector"><option {% if v.connector=='CCS' %}selected{% endif %}>CCS</option><option {% if v.connector=='Type 2' %}selected{% endif %}>Type 2</option><option {% if v.connector=='CHAdeMO' %}selected{% endif %}>CHAdeMO</option></select></label>
+        <button class="secondary">Update profile</button>
+      </form>
+    </details>
+    <form method="post" action="{{ url_for('main.delete_vehicle',vehicle_id=v.id) }}" class="vehicle-delete-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="fine">Removing this vehicle keeps saved trip plans. Vehicles with reservation history cannot be removed.</p>
+      <button class="danger-link" type="submit">Remove vehicle</button>
+    </form>
+    {% else %}<p class="muted">No saved vehicles yet.</p>{% endfor %}
+  </section>
+</div>
+<script type="application/json" id="vehicle-catalog">{{ vehicle_catalog|tojson }}</script>
+<script>
+(() => {
+  const catalog = JSON.parse(document.getElementById('vehicle-catalog').textContent);
+  document.querySelectorAll('.vehicle-profile').forEach((form) => {
+    const brand = form.querySelector('.vehicle-brand');
+    const model = form.querySelector('.vehicle-model');
+    const capacity = form.querySelector('.battery-capacity');
+    const hints = form.querySelector('.capacity-hint');
+    const customBrand = form.querySelector('.brand-custom');
+    const customModel = form.querySelector('.model-custom');
+    const brandWrap = form.querySelector('.brand-custom-wrap');
+    const modelWrap = form.querySelector('.model-select-wrap');
+    const customModelWrap = form.querySelector('.model-custom-wrap');
+    const hintWrap = form.querySelector('.capacity-hint-wrap');
+    function fillModels(selectedModel) {
+      const models = catalog[brand.value] || {};
+      model.replaceChildren(new Option('Choose model', ''));
+      Object.keys(models).forEach((name) => model.add(new Option(name, name)));
+      if (selectedModel && models[selectedModel]) model.value = selectedModel;
+      else if (selectedModel && selectedModel !== '') model.value = 'Other / enter manually';
+      fillCapacities();
+    }
+    function fillCapacities() {
+      const choices = ((catalog[brand.value] || {})[model.value]) || [];
+      hints.replaceChildren(new Option('Choose pack-size reference', ''));
+      choices.forEach((size) => hints.add(new Option(`${size} kWh pack reference`, size)));
+      hintWrap.hidden = brand.value === 'Other / not listed' || choices.length === 0;
+      customModelWrap.hidden = brand.value !== 'Other / not listed' && model.value !== 'Other / enter manually';
+      customModel.disabled = customModelWrap.hidden;
+      customModel.required = !customModelWrap.hidden;
+      modelWrap.hidden = !brand.value || brand.value === 'Other / not listed';
+      model.disabled = modelWrap.hidden;
+      model.required = !modelWrap.hidden;
+      brandWrap.hidden = brand.value !== 'Other / not listed';
+      customBrand.disabled = brandWrap.hidden;
+      customBrand.required = !brandWrap.hidden;
+    }
+    brand.addEventListener('change', () => { capacity.value = ''; fillModels(''); });
+    model.addEventListener('change', () => { capacity.value = ''; fillCapacities(); });
+    hints.addEventListener('change', () => { if (hints.value) capacity.value = hints.value; });
+    const storedBrand = form.dataset.currentBrand;
+    const storedModel = form.dataset.currentModel;
+    if (storedBrand) {
+      brand.value = catalog[storedBrand] ? storedBrand : 'Other / not listed';
+      if (brand.value === 'Other / not listed') customBrand.value = storedBrand;
+      fillModels(storedModel || '');
+      if (model.value === 'Other / enter manually') customModel.value = storedModel || '';
+    } else {
+      fillModels('');
+    }
+  });
+})();
+</script>
+{% endblock %}

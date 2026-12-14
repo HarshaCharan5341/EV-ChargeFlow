@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "charliermarsh.ruff",
+    "ms-vscode.cpptools",
+    "esbenp.prettier-vscode",
+    "monosans.djlint",
+    "ms-vscode.powershell"
+  ]
+}

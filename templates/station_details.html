@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block heading %}{{ station.name }}{% endblock %}{% block content %}
+<section class="panel"><p class="eyebrow">PRIVATE NETWORK CONFIGURATION · NOT A LIVE CPO FEED</p><h2>{{ station.location }}</h2><p>Connector: <b>{{ station.connectors }}</b> · {{ station.power_kw }} kW configured · ₹{{ '%.2f'|format(station.price_kwh) }}/kWh entered by your administrator.</p><p class="muted">This station belongs to the local algorithm sandbox. ChargeFlow has no operator reservation integration for this record.</p><span class="tag {{ station.status }}">{{ station.status }}</span></section>
+<section class="panel"><h2>Configured ports</h2>{% for p in ports %}<div class="row"><div><b>Port {{ p.port_number }}</b><small>{{ p.connector }} · {{ p.power_kw }} kW</small></div><span class="tag">Sandbox schedule</span></div>{% else %}<p class="muted">No local ports are configured.</p>{% endfor %}</section>
+{% endblock %}

@@ -1,0 +1,45 @@
+<section class="panel result print-area">
+  <p class="eyebrow">{{ trip.objective_label }}{% if trip.round_trip %} / ROUND TRIP{% endif %}</p>
+  <h2>{{ trip.origin.label }} to {{ trip.destination.label }}{% if trip.round_trip %} and back{% endif %}</h2>
+  {% if trip.departure_local %}<p>Depart {{ trip.departure_local }} / estimated arrival {{ trip.arrival_local }} (India time; excludes traffic and queues)</p>{% endif %}
+  {% if trip.destination_charge and trip.destination_charge.energy_kwh>0 %}<p class="notice">Return-trip estimate assumes destination charging from {{ '%.0f'|format(trip.destination_charge.from_percent) }}% to {{ '%.0f'|format(trip.destination_charge.to_percent) }}%: about {{ '%.1f'|format(trip.destination_charge.energy_kwh) }} kWh and {{ '%.0f'|format(trip.destination_charge.charge_min) }} minutes. Charger availability and destination tariff are unverified.</p>{% endif %}
+  <svg class="trip-map" viewBox="0 0 1000 300" role="img" aria-label="Planned road route"><polyline points="{{ trip.route_svg }}" fill="none" stroke="#55d6a4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="stats compact">
+    <article class="stat"><span>Trip road distance</span><strong>{{ '%.0f'|format(trip.route_km) }} km</strong><small>{{ trip.route_alternatives }} routable alternatives compared</small></article>
+    <article class="stat"><span>Estimated driving</span><strong>{{ '%.1f'|format(trip.estimated_drive_min/60) }} h</strong><small>No live traffic</small></article>
+    <article class="stat"><span>Estimated charging</span><strong>{{ '%.0f'|format(trip.charge_min) }} min</strong><small>Reported power / constant-power estimate</small></article>
+    <article class="stat accent"><span>Drive + charge</span><strong>{{ '%.1f'|format(trip.total_min/60) }} h</strong><small>Excludes queues and traffic delays</small></article>
+  </div>
+  {% if trip.reported_cost is not none %}<p>Estimated charging cost using reported tariffs: Rs {{ '%.2f'|format(trip.reported_cost) }}.</p>{% endif %}
+  <p>{{ trip.consumption_mode|title }} consumption estimate: {{ trip.consumption|round|int }} Wh/km; battery health {{ trip.battery_health_pct|round|int }}%; estimated usable range from current charge to reserve {{ '%.0f'|format(trip.current_range_km) }} km. Extra trip energy allowance: {{ trip.extra_consumption_pct|round|int }}%.</p>
+  <h3>Battery level along the trip</h3><svg class="soc-chart" viewBox="0 0 1000 300" role="img" aria-label="Estimated battery state of charge over trip distance"><line x1="20" y1="30" x2="20" y2="270" stroke="#65738b"/><line x1="20" y1="270" x2="980" y2="270" stroke="#65738b"/><polyline points="{{ trip.soc_svg }}" fill="none" stroke="#a78bfa" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>{% for p in trip.soc_profile %}<circle cx="{{ 20+p.distance_km/(trip.route_km or 1)*960 }}" cy="{{ 270-p.soc*2.4 }}" r="5" fill="#55d6a4"><title>{{ p.kind }}: {{ '%.1f'|format(p.soc) }}% at {{ '%.0f'|format(p.distance_km) }} km</title></circle>{% endfor %}</svg><div class="breakdown"><span>Battery % (vertical)</span><span>Trip distance (horizontal)</span></div>
+  {% if trip.stops %}<h3>Recommended charging stops ({{ trip.stops|length }})</h3>{% for stop in trip.stops %}<div class="row"><div><b>{{ loop.index }}. <a href="{{ url_for('main.india_station_detail',station_id=stop.station.id) }}">{{ stop.station.name }}</a></b><small>{% if stop.direction %}{{ stop.direction }} / {% endif %}{{ stop.station.operator or stop.station.network or 'Operator not listed' }} / {{ stop.station.city or stop.station.state or '' }}</small><small>Next leg {{ '%.0f'|format(stop.distance_from_previous_km) }} km / arrive {{ '%.1f'|format(stop.arrival_percent) }}% / charge {{ '%.1f'|format(stop.charge_kwh) }} kWh for {{ '%.0f'|format(stop.charge_min) }} min at up to {{ stop.station.route_power_kw|round|int }} kW</small><small>{% if stop.reported_cost is not none %}Reported tariff estimate Rs {{ '%.2f'|format(stop.reported_cost) }} / {% endif %}Availability is unknown. <a href="{{ url_for('main.india_station_detail',station_id=stop.station.id) }}">Check operator details</a></small></div><span class="tag">Stop {{ loop.index }}</span></div>{% endfor %}{% else %}<p>This car can reach the destination without charging while keeping your selected reserve.</p>{% endif %}
+  {% if trip.avoid_tolls %}<p class="fine">{% if trip.toll_avoidance_applied %}The route service accepted toll avoidance.{% else %}This route service does not support toll avoidance; the route may include toll roads.{% endif %}</p>{% endif %}
+  {% if trip.directions_error %}
+  <p class="notice error" role="alert">{{ trip.directions_error }} Google Maps navigation is unavailable for this route.</p>
+  {% elif trip.directions_segments %}
+  <a class="primary route-segment-link" href="{{ trip.directions_segments[0].url }}" target="_blank" rel="noopener noreferrer">Open route with stops</a>
+  <a class="primary route-segment-link route-segment-mobile" href="{{ trip.mobile_directions_segments[0].url }}" target="_blank" rel="noopener noreferrer">Open route with stops</a>
+  {% if trip.directions_segments|length > 1 %}
+  <p class="notice">Google Maps limits the number of stops in one route. This trip is split into consecutive segments; open each remaining segment in order. The end of each segment is the start of the next, so no recommended charging stops are omitted.</p>
+  <ol class="route-segments">
+    {% for segment in trip.directions_segments[1:] %}
+    <li>Continue from {{ segment.from_label }} to {{ segment.to_label }}{% if segment.stops %} via {{ segment.stops|join(', ') }}{% endif %} — <a href="{{ segment.url }}" target="_blank" rel="noopener noreferrer">Open segment {{ segment.index }} of {{ segment.total }}</a></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if trip.mobile_directions_segments|length > 1 %}
+  <p class="notice route-segment-mobile">Google Maps on mobile allows fewer stops per link. Open each consecutive segment in order; every charging stop is included.</p>
+  <ol class="route-segments route-segment-mobile">
+    {% for segment in trip.mobile_directions_segments[1:] %}
+    <li>Continue from {{ segment.from_label }} to {{ segment.to_label }}{% if segment.stops %} via {{ segment.stops|join(', ') }}{% endif %} — <a href="{{ segment.url }}" target="_blank" rel="noopener noreferrer">Open segment {{ segment.index }} of {{ segment.total }}</a></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% else %}
+  <p class="notice error" role="alert">Google Maps could not provide a complete route link. No charging stops have been removed from the planned itinerary.</p>
+  {% endif %}
+  {% if trip_id %}<form method="post" action="{{ url_for('main.share_trip',trip_id=trip_id) }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary">Create share link</button></form>{% endif %}
+  <button class="secondary" onclick="window.print()">Print itinerary</button>
+  <p class="fine">Road routes and stop order compare up to 40 nearby stations. Range uses your profile and reserve. Drive estimates do not include live traffic, charging curves, queues, opening hours, or live station status.</p>
+</section>

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}{{ station.name }} - ChargeFlow{% endblock %}
+{% block heading %}{{ station.name }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <p class="eyebrow">{{ station.operator or station.network or 'OPERATOR NOT LISTED' }} / {{ station.state or 'India' }}</p>
+  <p class="fine">ChargeFlow station ID: {{ station.id }}. Use this ID in route station preferences.</p>
+  <h2>{{ station.city or station.district or station.state or 'Location' }}</h2>
+  <p>{{ station.address or 'Street address not reported by the source.' }}{% if station.postcode %} / {{ station.postcode }}{% endif %}</p>
+  <div class="stats compact">
+    <article class="stat"><span>Connectors</span><strong>{{ station.connectors_text or 'Not reported' }}</strong></article>
+    <article class="stat"><span>Maximum power</span><strong>{{ (station.max_power_kw|string + ' kW') if station.max_power_kw else 'Not reported' }}</strong></article>
+    <article class="stat"><span>Tariff snapshot</span><strong>{{ station.pricing or 'Not reported' }}</strong></article>
+    <article class="stat"><span>Points listed</span><strong>{{ station.total_points if station.total_points else 'Not reported' }}</strong></article>
+  </div>
+  <p><b>Live port availability:</b> unknown. Confirm operating status, compatibility, price and reservation in the operator's own service.</p>
+  {% if station.accessibility_notes %}<p><b>Driver accessibility notes:</b> {{ station.accessibility_notes }}</p>{% endif %}
+  {% if operator_url %}<a class="primary" href="{{ operator_url }}" target="_blank" rel="noopener">Continue to operator</a>{% endif %}
+  {% if station.phone %}<span class="tag">Contact: {{ station.phone }}</span>{% endif %}
+  <a class="secondary" href="{{ osm_url }}" target="_blank" rel="noopener">Open map and directions</a>
+  <p class="fine">Listed by {{ station.data_sources }} / {{ station.source_count }} source(s) / last source update {{ station.source_updated_at[:10] if station.source_updated_at else 'not reported' }}.</p>
+</section>
+{% if session.get('role')=='driver' %}<section class="panel"><h2>Report a correction</h2><p class="muted">Corrections are reviewed by an administrator before changing the station listing.</p><form method="post" action="{{ url_for('main.report_india_station',station_id=station.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-grid"><label>Connector details<input name="connectors_text" value="{{ station.connectors_text or '' }}" maxlength="160"></label><label>Power (kW)<input name="power_kw" type="number" min="1" max="1000" step=".1" value="{{ station.max_power_kw or '' }}"></label><label>Corrected address<input name="address" value="{{ station.address or '' }}" maxlength="250"></label><label>Accessibility notes<textarea name="accessibility_notes" maxlength="500" rows="2" placeholder="Step-free access, restroom, lighting..."></textarea></label><label>Operating issue observed<textarea name="status_note" maxlength="200" rows="2" placeholder="Describe what you observed; this is not a live status report"></textarea></label><label>Why should this be updated?<textarea name="note" maxlength="500" rows="2"></textarea></label></div><button class="secondary">Submit for review</button></form></section>{% endif %}
+<section class="panel"><p class="fine">Operator hand-off only. ChargeFlow does not confirm a reservation or payment. Dataset attribution and ODbL terms are documented in <a href="https://github.com/reclaimchennai/india-ev-charging-dataset">EV Charge India</a>; map data is OpenStreetMap contributors.</p></section>
+{% endblock %}

@@ -1,0 +1,16 @@
+.git/
+.venv/
+.format-tools/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.pytest-tmp/
+.ruff_cache/
+build/
+tmp/
+.env
+.env.*
+database/*.sqlite3*
+*.sqlite3*
+*.exe
+data/*.csv.part

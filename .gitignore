@@ -1,0 +1,42 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+.venv/
+.env
+build/
+database/*.sqlite3
+database/*.sqlite3-*
+data/*.csv.part
+*.exe
+tmp/
+.integration.sqlite3*
+.smoke.sqlite3*
+# Temporary test and preview files
+.pytest-tmp/
+prettier-preview.html
+prettier-test.html
+
+# Local environment and secrets
+.env.*
+!.env.example
+
+# Local database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Temporary test and preview files
+.pytest-tmp/
+prettier-preview.html
+prettier-test.html
+
+# Local environment files
+.env.*
+!.env.example
+
+# Local database files
+*.sqlite
+*.sqlite3
+*.db
+.format-tools/

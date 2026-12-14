@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}EV ChargeFlow{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if session.get('user_id') %}
+<aside class="sidebar">
+  <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">⚡</span> ChargeFlow</a>
+  <div class="side-label">CHARGING NETWORK</div>
+  <nav>
+    <a href="{{ url_for('main.dashboard') }}">Overview</a>
+    <a href="{{ url_for('main.india_map') }}">India station map</a>
+    {% if session.get('role')=='driver' %}
+    <a href="{{ url_for('main.vehicles') }}">My vehicles</a>
+    <a href="{{ url_for('main.recommendations') }}">Real road routes</a>
+    <a href="{{ url_for('main.trip_history') }}">Trip history</a>
+    <a href="{{ url_for('main.favorites') }}">Favorite stations</a>
+    {% else %}
+    <a href="{{ url_for('main.admin_station_reports') }}">Station data review</a>
+    <a href="{{ url_for('main.admin_stations') }}">Private network setup</a>
+    <a href="{{ url_for('main.optimization') }}">Simulation optimizer</a>
+    <a href="{{ url_for('main.energy_schedule') }}">Energy simulation</a>
+    <a href="{{ url_for('main.benchmarks') }}">Algorithm lab</a>
+    {% endif %}
+  </nav>
+  <div class="side-bottom"><span class="avatar">{{ session.get('username','U')[0]|upper }}</span><div><b>{{ session.get('username') }}</b><small>{{ session.get('role')|title }}</small></div><form method="post" action="{{ url_for('main.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="quiet">Sign out</button></form></div>
+</aside>
+{% endif %}
+<main class="main {% if not session.get('user_id') %}auth-main{% endif %}">
+  {% if session.get('user_id') %}<header class="topbar"><div><span class="eyebrow">CHARGEFLOW / {{ session.get('role')|upper }}</span><h1>{% block heading %}Network overview{% endblock %}</h1></div><span class="live"><i></i> Open station data</span></header>{% endif %}
+  <section class="content">{% for cat,msg in get_flashed_messages(with_categories=true) %}<div class="notice {{ cat }}">{{ msg }}</div>{% endfor %}{% block content %}{% endblock %}</section>
+</main>
+</body>
+</html>

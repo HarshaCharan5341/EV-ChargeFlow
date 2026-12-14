@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block heading %}Saved road trip{% endblock %}
+{% block content %}{% include '_trip_result.html' %}{% if trip_id %}<section class="panel"><a class="secondary" href="{{ url_for('main.export_trip_gpx',trip_id=trip_id) }}">Download GPX route</a> <a class="secondary" href="{{ url_for('main.trip_history') }}">Back to trip history</a></section>{% else %}<section class="panel"><p>This trip was shared by its owner. Anyone with this link can view its route and station recommendations.</p></section>{% endif %}{% endblock %}

@@ -1,0 +1,13 @@
+# C++ algorithm contracts
+
+All calls are one JSON object on stdin and one JSON object on stdout. Invalid requests return `{ "success": false, "error": ... }`.
+
+* `dijkstra`, `astar`: `{algorithm,source,destination,nodes:[{id,x,y}],edges:[{from,to,weight,directed?}]}`. Return reachability, distance, path, expanded nodes, and elapsed milliseconds. Adjacency lists and a min-priority queue yield O((V+E) log V). A* uses Euclidean coordinates as a heuristic and rejects edges whose weights are smaller than their Euclidean endpoint distance. A* is not guaranteed faster.
+* `schedule`: `{algorithm,ports:[{id,power}],requests:[{id,start,deadline,duration,power}]}`. Sorts requests by deadline/start and greedily picks the earliest feasible compatible port interval. It is a baseline scheduler, not a global urgency-optimal strategy, and is not currently exposed as an admin web page.
+* `min_cost_flow`: `{algorithm,stations:[{id,capacity}],demands:[{id,energy,costs:[...],compatible:[...]}]}`. Successive shortest augmenting paths with residual reverse edges and potentials assign unit demand to station capacity. Return assignments and feasibility.
+* `energy_schedule`: `{algorithm,slots:[{id,capacity,price}],vehicles:[{id,energy,deadline_slot,max_power}]}`. Each slot is one hour, capacity is kWh, and `max_power` limits energy delivered to a vehicle during a single slot. Requests are handled in earliest-deadline order, then receive eligible low-price hours; the baseline fills eligible hours chronologically. Both receive identical demand and capacity, and both costs and completed counts are returned. This is a deterministic greedy scheduler, not a general min-cost flow across time.
+* `recommend`: `{algorithm,items:[{distance,wait,price,duration,compatible,wait_known?,price_known?,duration_known?}],weights:{...}}`. Incompatible items receive zero score. Components are normalized against the request batch and exposed with the weighted score. Known flags omit unavailable metrics from the weighted denominator. This CLI algorithm is not currently wired into public trip-stop selection; trip planning uses its own time/cost dynamic program. Public snapshot wait estimates are unavailable.
+
+Every measured runtime is the actual engine wall time for the individual call; it is not a cross-machine performance claim.
+
+`cpp_engine/tests/smoke.cpp` directly exercises all six algorithms. `tests/test_cpp_engine.py` calls the compiled binary through the real Python `run_engine` adapter, and tests the admin routes that invoke min-cost flow, electricity scheduling, Dijkstra, and A*. The Python tests require the engine to be built first.

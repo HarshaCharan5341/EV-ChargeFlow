@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block heading %}Trip history{% endblock %}
+{% block content %}
+<section class="panel"><p class="muted">Your last 100 saved road plans. Shared links are public to anyone who has the link.</p>
+{% for item in trips %}<div class="row"><div><b><a href="{{ url_for('main.saved_trip',trip_id=item.id) }}">{{ item.origin }} to {{ item.destination }}</a></b><small>{{ item.created_at }} / {{ '%.0f'|format(item.summary.route_km) }} km / {{ item.summary.stops|length }} charging stops / {{ item.summary.objective_label }}</small>{% if item.share_token %}<small>Share URL: <a href="{{ url_for('main.public_shared_trip',token=item.share_token,_external=True) }}">{{ url_for('main.public_shared_trip',token=item.share_token,_external=True) }}</a></small>{% endif %}</div><div class="actions"><a class="secondary" href="{{ url_for('main.export_trip_gpx',trip_id=item.id) }}">GPX</a>{% if not item.share_token %}<form method="post" action="{{ url_for('main.share_trip',trip_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary">Create share link</button></form>{% endif %}</div></div>{% else %}<p>No saved trips yet. Plan a route to create your first saved itinerary.</p>{% endfor %}</section>
+{% endblock %}

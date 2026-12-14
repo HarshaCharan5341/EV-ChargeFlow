@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block title %}Request error · ChargeFlow{% endblock %}{% block content %}<section class="panel narrow"><p class="eyebrow">REQUEST NOT COMPLETED</p><h2>Something needs attention</h2><p>{{ message }}</p><a href="{{ url_for('main.dashboard') if session.get('user_id') else url_for('main.login') }}">Return</a></section>{% endblock %}

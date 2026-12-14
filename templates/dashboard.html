@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block heading %}Your charging overview{% endblock %}
+{% block content %}
+<div class="stats">
+  <article class="stat"><span>Mapped India locations</span><strong>{{ '{:,}'.format(map_count) }}</strong><small>point-in-time open dataset</small></article>
+  <article class="stat"><span>States and territories</span><strong>{{ state_count }}</strong><small>in the imported snapshot</small></article>
+  <article class="stat"><span>Your vehicles</span><strong>{{ vehicles|length }}</strong><small>connector compatibility used in search</small></article>
+  <article class="stat accent"><span>Plan a real road route</span><a class="primary" href="{{ url_for('main.recommendations') }}">Find compatible stations →</a><small>Uses OSRM driving distances</small></article>
+</div>
+<div class="grid-two">
+  <section class="panel"><p class="eyebrow">INDIA CHARGER DIRECTORY</p><h2>Find a mapped station</h2><p class="muted">Search by state, city, district, operator, or station name. Review connectors, reported tariffs and source dates.</p><a class="primary" href="{{ url_for('main.india_map') }}">Browse India map</a></section>
+  <section class="panel"><p class="eyebrow">YOUR VEHICLE PROFILE</p><h2>Connector-aware route search</h2>{% for v in vehicles %}<div class="row"><div><b>{{ v.brand }} {{ v.model }}</b><small>{{ v.connector }} · {{ v.battery_kwh }} kWh</small></div><span class="tag">{{ v.battery_percent|round|int }}% → {{ v.target_percent|round|int }}%</span></div>{% else %}<p class="muted">Add your EV connector and battery details to plan a real road trip.</p>{% endfor %}<a class="secondary" href="{{ url_for('main.vehicles') }}">Manage vehicles</a></section>
+</div>
+<section class="panel"><p class="eyebrow">DATA AND BOOKING STATUS</p><h2>Discovery and operator hand-off</h2><p class="muted">Station locations and reported equipment come from a dated third-party snapshot. Live availability and unified reservations are not provided. ChargeFlow opens the station's operator listing when available; the charging provider confirms availability and handles the reservation.</p></section>
+{% endblock %}
