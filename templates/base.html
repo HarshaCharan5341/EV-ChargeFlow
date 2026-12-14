@@ -21,6 +21,7 @@
     <a href="{{ url_for('main.trip_history') }}">Trip history</a>
     <a href="{{ url_for('main.favorites') }}">Favorite stations</a>
     {% else %}
+    <a href="{{ url_for('main.admin_users') }}">User Management</a>
     <a href="{{ url_for('main.admin_station_reports') }}">Station data review</a>
     <a href="{{ url_for('main.admin_stations') }}">Private network setup</a>
     <a href="{{ url_for('main.optimization') }}">Simulation optimizer</a>

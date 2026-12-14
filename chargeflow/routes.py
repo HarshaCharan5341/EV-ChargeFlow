@@ -875,6 +875,64 @@ def admin():
     return render_template("admin_dashboard.html", stats=stats)
 
 
+@bp.get("/admin/users")
+@login_required("admin")
+def admin_users():
+    db = get_db()
+    search = request.args.get("q", "").strip()[:100]
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per_page = int(request.args.get("per_page", "10"))
+    except (TypeError, ValueError):
+        per_page = 10
+    if per_page not in (10, 20):
+        per_page = 10
+
+    user_stats = db.execute(
+        """SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN created_at >= date('now')
+                                AND created_at < date('now', '+1 day')
+                                AND created_at <= datetime('now')
+                           THEN 1 ELSE 0 END) AS today,
+                  SUM(CASE WHEN created_at >= datetime('now', '-7 days')
+                                AND created_at <= datetime('now')
+                           THEN 1 ELSE 0 END) AS last_7_days
+           FROM users"""
+    ).fetchone()
+
+    where = ""
+    params = []
+    if search:
+        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        where = " WHERE username LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'"
+        params.extend((f"%{escaped}%", f"%{escaped}%"))
+
+    matching = db.execute(
+        "SELECT COUNT(*) AS total FROM users" + where, params
+    ).fetchone()["total"]
+    pages = max(1, (matching + per_page - 1) // per_page)
+    page = min(page, pages)
+    users = db.execute(
+        "SELECT id, username, email, created_at FROM users"
+        + where
+        + " ORDER BY id DESC LIMIT ? OFFSET ?",
+        (*params, per_page, (page - 1) * per_page),
+    ).fetchall()
+    return render_template(
+        "admin_users.html",
+        stats=user_stats,
+        users=users,
+        search=search,
+        page=page,
+        per_page=per_page,
+        pages=pages,
+        matching=matching,
+    )
+
+
 @bp.route("/admin/station-reports", methods=["GET", "POST"])
 @login_required("admin")
 def admin_station_reports():

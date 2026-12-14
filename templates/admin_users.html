@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}User Management · EV ChargeFlow{% endblock %}
+{% block heading %}User Management{% endblock %}
+{% block content %}
+<div class="stats user-stats">
+  <article class="stat"><span>Total registered users</span><strong>{{ '{:,}'.format(stats.total) }}</strong></article>
+  <article class="stat"><span>New registrations today</span><strong>{{ '{:,}'.format(stats.today or 0) }}</strong></article>
+  <article class="stat"><span>New registrations in the last 7 days</span><strong>{{ '{:,}'.format(stats.last_7_days or 0) }}</strong></article>
+</div>
+
+<section class="panel">
+  <div class="user-list-heading">
+    <div>
+      <h2>Registered users</h2>
+      <p class="muted">{{ '{:,}'.format(matching) }} matching {{ 'user' if matching == 1 else 'users' }}</p>
+    </div>
+    <form method="get" class="user-search">
+      <label for="user-search">Search username or email</label>
+      <div class="user-search-controls">
+        <input id="user-search" name="q" type="search" value="{{ search }}" maxlength="100" placeholder="Enter a username or email">
+        <label class="page-size-label" for="per-page">Rows</label>
+        <select id="per-page" name="per_page">
+          <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+          <option value="20" {% if per_page == 20 %}selected{% endif %}>20</option>
+        </select>
+        <button class="primary" type="submit">Search</button>
+      </div>
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table class="user-table">
+      <thead><tr><th>User ID</th><th>Username</th><th>Email address</th><th>Registration date (UTC)</th></tr></thead>
+      <tbody>
+      {% for user in users %}
+        <tr><td>{{ user.id }}</td><td>{{ user.username }}</td><td>{{ user.email }}</td><td>{{ user.created_at }}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="user-empty">{% if matching %}No users on this page.{% elif search %}No users match your search.{% else %}No registered users yet.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <nav class="user-pagination" aria-label="User list pages">
+    <span>Page {{ page }} of {{ pages }}</span>
+    <div>
+      {% if page > 1 %}<a class="secondary" href="{{ url_for('main.admin_users', q=search, per_page=per_page, page=page - 1) }}">Previous</a>{% endif %}
+      {% if page < pages %}<a class="secondary" href="{{ url_for('main.admin_users', q=search, per_page=per_page, page=page + 1) }}">Next</a>{% endif %}
+    </div>
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}
